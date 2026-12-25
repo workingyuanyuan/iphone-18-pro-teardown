@@ -1,4 +1,4 @@
-import type { PartDef } from '../core/types.ts';
+import type { PartDef, PhoneModel } from '../core/types.ts';
 
 /**
  * Text version of the teardown, written into the served index.html at build time (vite.config.ts).
@@ -6,14 +6,7 @@ import type { PartDef } from '../core/types.ts';
  * screen readers and visitors without JavaScript the same part names, summaries and findings.
  * It sits in normal flow behind the fixed app layer (see `.text-version` in styles.css).
  */
-export interface StaticTextModel {
-  name: string;
-  size: [number, number, number];
-  sizeNote: string;
-  source: { title: string; url: string; date: string };
-  parts: PartDef[];
-  guideOrder: string[];
-}
+export type StaticTextModel = Omit<PhoneModel, 'id' | 'load'>;
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
