@@ -100,7 +100,6 @@ def derive(m):
         "frameRings": [{"inset": round(float(i), 4), "z": round(float(z), 4), "points": r3(off(i))} for i, z in dense[: rim + 1]],
         "glassCrownRings": [{"inset": round(float(i), 4), "z": round(float(z), 4), "points": r3(off(i))} for i, z in dense[rim:]],
         "glassOutline": r3(off(1.20)),
-        "glassCrownOutline": r3(off(2.61)),
         "activeOutline": r3(off(m["front"]["activeArea"]["value"]["inset"])),
     }
     o = m["rear"].get("outlines", {})
