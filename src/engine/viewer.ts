@@ -274,11 +274,6 @@ export class PhoneViewer {
     v.obj.updateWorldMatrix(true, true);
     v.obj.traverse((o) => {
       if (o.userData.overlay) return;
-      let p: Object3D | null = o;
-      while (p && p !== v.obj) {
-        if (p.userData.overlay) return;
-        p = p.parent;
-      }
       if ((o as Mesh).isMesh) b.expandByObject(o, false);
     });
     return b;
