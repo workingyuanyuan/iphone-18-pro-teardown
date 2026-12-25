@@ -184,6 +184,15 @@ class Builder:
         return ob
 
     # primitives ------------------------------------------------
+    def _cap(self, verts, faces, rings, pts_loops, up):
+        flat = [[(float(x), float(y), 0.0) for x, y in l] for l in pts_loops]
+        idx = [i for r in rings for i in r]
+        for t in tessellate_polygon(flat):
+            tri = (idx[t[0]], idx[t[1]], idx[t[2]])
+            a, b, c = (np.array(verts[i][:2]) for i in tri)
+            nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+            faces.append(tri if (nz > 0) == up else tri[::-1])
+
     def prism(self, name, outline, z0, z1, key, holes=(), bevel=0.0, bevel_bottom=None, uvs=None, cap_top=True, cap_bottom=True, **kw):
         """Extrude a 2D outline (with optional holes) from z0 to z1; `bevel` chamfers the top rim,
         `bevel_bottom` the bottom rim (defaults to the same value)."""
@@ -205,15 +214,6 @@ class Builder:
             for i in range(n):
                 j = (i + 1) % n
                 faces.append((a[i], a[j], b[j], b[i]) if not flip else (a[i], b[i], b[j], a[j]))
-
-        def cap(rings, pts_loops, up):
-            flat = [[(float(x), float(y), 0.0) for x, y in l] for l in pts_loops]
-            idx = [i for r in rings for i in r]
-            for t in tessellate_polygon(flat):
-                tri = (idx[t[0]], idx[t[1]], idx[t[2]])
-                a, b, c = (np.array(verts[i][:2]) for i in tri)
-                nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-                faces.append(tri if (nz > 0) == up else tri[::-1])
 
         bot_rings, top_rings, bot_pts, top_pts = [], [], [], []
         for li, lp in enumerate(loops):
@@ -240,9 +240,9 @@ class Builder:
             bot_rings.append(rings[0]), top_rings.append(rings[-1])
             bot_pts.append(stack[0][0]), top_pts.append(stack[-1][0])
         if cap_top:
-            cap(top_rings, top_pts, True)
+            self._cap(verts, faces, top_rings, top_pts, True)
         if cap_bottom:
-            cap(bot_rings, bot_pts, False)
+            self._cap(verts, faces, bot_rings, bot_pts, False)
         return self.mesh(name, verts, faces, key, uvs=uvs, **kw)
 
     def box(self, name, x0, x1, y0, y1, z0, z1, key, r=0.0, bevel=0.0, **kw):
@@ -270,18 +270,10 @@ class Builder:
                 j = (i + 1) % n
                 faces.append((a[i], a[j], b[j], b[i]))
 
-        def cap(ring_idx, pts, up):
-            flat = [[(float(x), float(y), 0.0) for x, y in pts]]
-            for t in tessellate_polygon(flat):
-                tri = (ring_idx[t[0]], ring_idx[t[1]], ring_idx[t[2]])
-                a, b, c = (np.array(verts[i][:2]) for i in tri)
-                nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-                faces.append(tri if (nz > 0) == up else tri[::-1])
-
         if cap_first:
-            cap(idx[0], rings[0][0], cap_first == "up")
+            self._cap(verts, faces, [idx[0]], [rings[0][0]], cap_first == "up")
         if cap_last:
-            cap(idx[-1], rings[-1][0], cap_last == "up")
+            self._cap(verts, faces, [idx[-1]], [rings[-1][0]], cap_last == "up")
         ob = self.mesh(name, verts, faces, key, **kw)
         # make normals consistent (ring order decides the winding; let Blender fix it)
         self.fix_normals(ob)
