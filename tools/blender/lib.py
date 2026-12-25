@@ -284,12 +284,7 @@ class Builder:
             cap(idx[-1], rings[-1][0], cap_last == "up")
         ob = self.mesh(name, verts, faces, key, **kw)
         # make normals consistent (ring order decides the winding; let Blender fix it)
-        bm = bmesh.new()
-        bm.from_mesh(ob.data)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        bm.to_mesh(ob.data)
-        bm.free()
-        ob.data.set_sharp_from_angle(angle=math.radians(kw.get("sharp", 40.0)))
+        self.fix_normals(ob)
         return ob
 
     def side_pill(self, name, side, y, length, width, z, x_in, x_out, key, seg=8, **kw):
