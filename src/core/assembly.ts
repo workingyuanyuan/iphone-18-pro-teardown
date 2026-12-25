@@ -13,19 +13,10 @@ export interface Step {
 export class Assembly {
   readonly parts: Map<string, PartDef>;
   private installed: Set<string>;
-  /** Reverse edges: part -> parts it covers. */
-  private covers = new Map<string, string[]>();
 
   constructor(parts: PartDef[]) {
     this.parts = new Map(parts.map((p) => [p.id, p]));
     this.installed = new Set(parts.filter((p) => p.removable).map((p) => p.id));
-    for (const p of parts) {
-      for (const b of p.blockedBy) {
-        const list = this.covers.get(b) ?? [];
-        list.push(p.id);
-        this.covers.set(b, list);
-      }
-    }
   }
 
   isInstalled(id: string): boolean {
@@ -33,10 +24,6 @@ export class Assembly {
     if (!p) return false;
     if (!p.removable) return p.parent ? this.isInstalled(p.parent) : true;
     return this.installed.has(id);
-  }
-
-  installedIds(): string[] {
-    return [...this.installed];
   }
 
   removedIds(): string[] {
@@ -150,11 +137,6 @@ export class Assembly {
       if (this.blockersOf(step.id).length) throw new Error(`${step.id} is covered`);
       this.installed.add(step.id);
     }
-  }
-
-  /** Parts directly covered by `id` (used for hints like "拆下後可看到…"). */
-  revealedBy(id: string): string[] {
-    return this.covers.get(id) ?? [];
   }
 
   /** Next step of the guided tour: first part in tour order that is still installed. */
