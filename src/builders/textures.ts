@@ -93,7 +93,6 @@ export function chipLabel(lines: string[], bg = '#141416', fg = 'rgba(200,200,20
   g.fillStyle = bg;
   g.fillRect(0, 0, 256, 256);
   g.fillStyle = fg;
-  g.font = '600 34px -apple-system, sans-serif';
   g.textAlign = 'center';
   lines.forEach((l, i) => {
     g.font = i === 0 ? '600 38px -apple-system, sans-serif' : '22px monospace';
@@ -134,7 +133,6 @@ export function pcb(): Texture {
 /** Glowing near-infrared dot pattern (Face ID easter egg). */
 export function dotPattern(): Texture {
   const [c, g] = canvas(512, 512);
-  g.fillStyle = 'rgba(0,0,0,0)';
   g.clearRect(0, 0, 512, 512);
   for (let y = 0; y < 22; y++)
     for (let x = 0; x < 22; x++) {
