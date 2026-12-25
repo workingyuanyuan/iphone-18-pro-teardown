@@ -3,6 +3,7 @@ import { Assembly, type Step } from '../core/assembly';
 import type { ExtraKind, PartDef, PhoneModel, Side } from '../core/types';
 import { Stage, type Pose } from '../engine/stage';
 import { PhoneViewer } from '../engine/viewer';
+import { esc } from '../seo/staticText';
 import { categoryIcon, categoryName, icon } from './icons';
 
 const EXTRA_LABEL: Record<ExtraKind, [string, string]> = {
@@ -25,8 +26,6 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, html?: s
   if (html !== undefined) el.innerHTML = html;
   return el;
 };
-
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 const toSeconds = (t: string) => t.split(':').reduce((a, b) => a * 60 + Number(b), 0);
 

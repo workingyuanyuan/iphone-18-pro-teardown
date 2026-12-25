@@ -1,5 +1,6 @@
 import './styles.css';
 import { iphone18Pro } from './data/phones/iphone-18-pro';
+import { esc } from './seo/staticText';
 import { App } from './ui/app';
 
 const host = document.getElementById('root')!;
@@ -16,8 +17,6 @@ async function fontsReady(): Promise<void> {
   ]).then(() => undefined);
   await Promise.race([load, new Promise<void>((r) => setTimeout(r, 1500))]);
 }
-
-const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 function showLoading(name: string): (fraction: number) => void {
   host.innerHTML = `<div class="boot" role="status" aria-live="polite">

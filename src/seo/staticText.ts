@@ -15,7 +15,7 @@ export interface StaticTextModel {
   guideOrder: string[];
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 function partBody(p: PartDef, heading: 'h3' | 'h4'): string {
   const sub = p.subtitle ? ` <span lang="en">${esc(p.subtitle)}</span>` : '';
