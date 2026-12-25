@@ -15,7 +15,6 @@ export interface Spec {
 }
 
 export type Category =
-  | 'exterior'
   | 'display'
   | 'thermal'
   | 'power'

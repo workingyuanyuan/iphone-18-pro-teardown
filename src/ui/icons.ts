@@ -4,7 +4,6 @@ const svg = (body: string) =>
   `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 export const categoryIcon: Record<Category, string> = {
-  exterior: svg('<rect x="6" y="2.5" width="12" height="19" rx="3"/>'),
   structure: svg('<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M9 6h6"/>'),
   display: svg('<rect x="6" y="2.5" width="12" height="19" rx="3"/><rect x="8" y="5" width="8" height="14" rx="1" fill="currentColor" opacity=".35" stroke="none"/>'),
   thermal: svg('<path d="M4 8c2-2 4 2 6 0s4-2 6 0 4 2 4 0M4 13c2-2 4 2 6 0s4-2 6 0 4 2 4 0M4 18c2-2 4 2 6 0s4-2 6 0 4 2 4 0"/>'),
@@ -17,7 +16,6 @@ export const categoryIcon: Record<Category, string> = {
 };
 
 export const categoryName: Record<Category, string> = {
-  exterior: '外觀',
   structure: '結構',
   display: '顯示',
   thermal: '散熱',
