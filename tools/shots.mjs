@@ -26,10 +26,6 @@ const click = async (sel) => {
   await page.locator(sel).first().click({ force: true });
   await settle();
 };
-// dismiss onboarding if present
-for (const sel of ['.onboard button', '.onboarding button', '.intro button']) {
-  if (await page.locator(sel).count()) await page.locator(sel).first().click({ force: true }).catch(() => {});
-}
 await settle();
 const shot = (name) => page.screenshot({ path: `${outDir}/${name}.png` });
 await click('[data-view="three"]');

@@ -6,7 +6,6 @@ import {
   MeshStandardMaterial,
   Raycaster,
   Vector2,
-  Vector3,
   type Material,
   type Object3D,
 } from 'three';
@@ -117,19 +116,11 @@ export class PhoneViewer {
     walk(v.obj);
   }
 
-  def(id: string): PartDef | undefined {
-    return this.views.get(id)?.def;
-  }
-
   setOut(id: string, k: number): void {
     const v = this.views.get(id);
     if (!v) return;
     v.out = k;
     this.refresh();
-  }
-
-  getOut(id: string): number {
-    return this.views.get(id)?.out ?? 0;
   }
 
   flash(ids: string[]): void {
@@ -283,17 +274,8 @@ export class PhoneViewer {
     v.obj.updateWorldMatrix(true, true);
     v.obj.traverse((o) => {
       if (o.userData.overlay) return;
-      let p: Object3D | null = o;
-      while (p && p !== v.obj) {
-        if (p.userData.overlay) return;
-        p = p.parent;
-      }
       if ((o as Mesh).isMesh) b.expandByObject(o, false);
     });
     return b;
-  }
-
-  center(id: string): Vector3 {
-    return this.bounds(id).getCenter(new Vector3());
   }
 }

@@ -13,19 +13,10 @@ export interface Step {
 export class Assembly {
   readonly parts: Map<string, PartDef>;
   private installed: Set<string>;
-  /** Reverse edges: part -> parts it covers. */
-  private covers = new Map<string, string[]>();
 
   constructor(parts: PartDef[]) {
     this.parts = new Map(parts.map((p) => [p.id, p]));
     this.installed = new Set(parts.filter((p) => p.removable).map((p) => p.id));
-    for (const p of parts) {
-      for (const b of p.blockedBy) {
-        const list = this.covers.get(b) ?? [];
-        list.push(p.id);
-        this.covers.set(b, list);
-      }
-    }
   }
 
   isInstalled(id: string): boolean {
@@ -33,10 +24,6 @@ export class Assembly {
     if (!p) return false;
     if (!p.removable) return p.parent ? this.isInstalled(p.parent) : true;
     return this.installed.has(id);
-  }
-
-  installedIds(): string[] {
-    return [...this.installed];
   }
 
   removedIds(): string[] {
@@ -59,16 +46,7 @@ export class Assembly {
   planRemove(id: string): Step[] {
     const p = this.parts.get(id);
     if (!p || !p.removable || !this.installed.has(id)) return [];
-    const order: string[] = [];
-    const seen = new Set<string>();
-    const visit = (x: string) => {
-      if (seen.has(x)) return;
-      seen.add(x);
-      for (const b of this.parts.get(x)!.blockedBy) if (this.installed.has(b)) visit(b);
-      order.push(x);
-    };
-    visit(id);
-    return order.map((x) => ({ op: 'remove', id: x }));
+    return this.topoRemoveOrder([id], this.installed).map((x) => ({ op: 'remove', id: x }));
   }
 
   /**
@@ -78,20 +56,8 @@ export class Assembly {
   planInstall(id: string): Step[] {
     const p = this.parts.get(id);
     if (!p || !p.removable || this.installed.has(id)) return [];
-    // Installed parts that sit above `id` (transitively through covering relations).
-    const lifted: string[] = [];
-    const seen = new Set<string>();
-    const collect = (x: string) => {
-      for (const b of this.parts.get(x)!.blockedBy) {
-        if (seen.has(b)) continue;
-        seen.add(b);
-        collect(b);
-        if (this.installed.has(b)) lifted.push(b);
-      }
-    };
-    collect(id);
     // Remove outermost first: a part can only be removed once its own blockers are out.
-    const removeOrder = this.topoRemoveOrder(lifted);
+    const removeOrder = this.topoRemoveOrder(this.installedAbove([id]));
     return [
       ...removeOrder.map((x): Step => ({ op: 'remove', id: x })),
       { op: 'install', id },
@@ -105,18 +71,8 @@ export class Assembly {
    */
   planInstallAll(): Step[] {
     const missing = this.removedIds();
-    const lifted = new Set<string>();
-    const seen = new Set<string>();
-    const collect = (x: string) => {
-      for (const b of this.parts.get(x)!.blockedBy) {
-        if (seen.has(b)) continue;
-        seen.add(b);
-        collect(b);
-        if (this.installed.has(b)) lifted.add(b);
-      }
-    };
-    for (const id of missing) collect(id);
-    const liftOrder = this.topoRemoveOrder([...lifted]);
+    const lifted = this.installedAbove(missing);
+    const liftOrder = this.topoRemoveOrder(lifted);
     const installOrder = this.topoRemoveOrder([...missing, ...lifted]).reverse();
     return [
       ...liftOrder.map((id): Step => ({ op: 'remove', id })),
@@ -124,9 +80,24 @@ export class Assembly {
     ];
   }
 
-  /** Order a set of parts so each comes after all of its blockers (valid removal order). */
-  private topoRemoveOrder(ids: string[]): string[] {
-    const set = new Set(ids);
+  /** Installed parts that sit above `ids` (transitively through covering relations). */
+  private installedAbove(ids: string[]): string[] {
+    const lifted: string[] = [];
+    const seen = new Set<string>();
+    const collect = (x: string) => {
+      for (const b of this.parts.get(x)!.blockedBy) {
+        if (seen.has(b)) continue;
+        seen.add(b);
+        collect(b);
+        if (this.installed.has(b)) lifted.push(b);
+      }
+    };
+    for (const id of ids) collect(id);
+    return lifted;
+  }
+
+  /** Order parts so each comes after all of its blockers in `set` (valid removal order). */
+  private topoRemoveOrder(ids: string[], set: ReadonlySet<string> = new Set(ids)): string[] {
     const out: string[] = [];
     const done = new Set<string>();
     const visit = (x: string) => {
@@ -150,11 +121,6 @@ export class Assembly {
       if (this.blockersOf(step.id).length) throw new Error(`${step.id} is covered`);
       this.installed.add(step.id);
     }
-  }
-
-  /** Parts directly covered by `id` (used for hints like "拆下後可看到…"). */
-  revealedBy(id: string): string[] {
-    return this.covers.get(id) ?? [];
   }
 
   /** Next step of the guided tour: first part in tour order that is still installed. */

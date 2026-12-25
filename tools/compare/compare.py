@@ -4,7 +4,7 @@
 # ///
 """Score a phone model against the measurements and draw overlay images on the reference photos.
 
-    uv run tools/compare/compare.py --model <model.dev.glb | legacy-parts.json> --label after \\
+    uv run tools/compare/compare.py --model <model.dev.glb> --label after \\
         --measurements tools/measure/models/iphone-18-pro/measurements.json \\
         --config tools/compare/iphone-18-pro.json --rectified-dir refs/out --out refs/out/compare/after
 
@@ -47,14 +47,7 @@ class Model:
 
     def __init__(self, path: Path):
         self.parts: dict[str, list[dict]] = {}
-        self.named = path.suffix == ".glb"
-        if self.named:
-            self._load_glb(path)
-        else:
-            for pid, meshes in json.loads(path.read_text()).items():
-                self.parts[pid] = [
-                    {"name": m["name"], "tris": np.array(m["tris"], float).reshape(-1, 3, 3), "extra": m.get("extra"), "overlay": bool(m.get("overlay"))} for m in meshes
-                ]
+        self._load_glb(path)
 
     def _load_glb(self, path: Path):
         raw = path.read_bytes()
@@ -78,7 +71,7 @@ class Model:
         for m in self.parts.get(pid, []):
             if m["overlay"] or (m["extra"] == "show" and not include_extra):
                 continue
-            if patterns and self.named and not any(fnmatch.fnmatch(m["name"], p) for p in patterns):
+            if patterns and not any(fnmatch.fnmatch(m["name"], p) for p in patterns):
                 continue
             out.append(m)
         return out
@@ -202,13 +195,10 @@ PALETTE = [(60, 180, 255), (80, 220, 120), (255, 160, 60), (220, 100, 255), (60,
 
 
 # ------------------------------------------------------------------ exterior features
-def exterior(model: Model, m: dict, cfg: dict, legacy_feats: dict | None):
+def exterior(model: Model, m: dict, cfg: dict):
     rows = []
 
     def row(name, model_v, ref_v, src, kind="value"):
-        if model_v is None:
-            rows.append({"feature": name, "model": None, "reference": ref_v, "error": None, "source": src})
-            return
         if kind == "point":
             err = float(np.hypot(model_v[0] - ref_v[0], model_v[1] - ref_v[1]))
             model_v = [round(float(v), 3) for v in model_v]
@@ -225,20 +215,16 @@ def exterior(model: Model, m: dict, cfg: dict, legacy_feats: dict | None):
         lo, hi = shell.reshape(-1, 3).min(0), shell.reshape(-1, 3).max(0)
         row("機身寬", hi[0] - lo[0], W, A1)
         row("機身高", hi[1] - lo[1], H, A1)
-        zs = shell.reshape(-1, 3)
-        if model.named:
-            glass_top = model.tris("display", cfg["display"]["glass"]).reshape(-1, 3)[:, 2].max()
-            back = shell.reshape(-1, 3)[:, 2]
-            back = back[back > -T / 2 - 0.5].min()  # the shell's back face, not the camera plateau
-            row("機身厚（背板到螢幕玻璃頂）", glass_top - back, T, A1)
-        else:
-            row("機身厚（背板到螢幕玻璃頂）", model.tris("display").reshape(-1, 3)[:, 2].max() - (-legacy_feats["D"] / 2), T, A1)
+        glass_top = model.tris("display", cfg["display"]["glass"]).reshape(-1, 3)[:, 2].max()
+        back = shell.reshape(-1, 3)[:, 2]
+        back = back[back > -T / 2 - 0.5].min()  # the shell's back face, not the camera plateau
+        row("機身厚（背板到螢幕玻璃頂）", glass_top - back, T, A1)
         sil = outer(main_body(silhouette(shell), 0.2))
         cm = contour_metrics(sil, Polygon(D["bodyOutline"]))
         rows.append({"feature": "機身正面輪廓（含四角）", "model": cm["model_size"], "reference": cm["ref_size"], "error": cm["contour_p95"], "hausdorff": cm["hausdorff"], "source": "Apple p.2 DETAIL A"})
         # edge profile: section at y = 0, right-hand side
         # the profile's last front point lies on the cover glass, so section frame shell + glass together
-        prof_tris = np.concatenate([shell, model.tris("display", cfg["display"]["glass"])]) if model.named else np.concatenate([shell, model.tris("display")])
+        prof_tris = np.concatenate([shell, model.tris("display", cfg["display"]["glass"])])
         mesh = trimesh.Trimesh(prof_tris.reshape(-1, 3), np.arange(len(prof_tris) * 3).reshape(-1, 3), process=False)
         sec = mesh.section(plane_origin=[0, 0.01, 0], plane_normal=[0, 1, 0])
         if sec is not None:
@@ -253,89 +239,60 @@ def exterior(model: Model, m: dict, cfg: dict, legacy_feats: dict | None):
     names = {"ultraWide": "超廣角", "main": "主鏡頭", "tele": "長焦"}
     for k, zh in names.items():
         ref = rear["lenses"][k]["value"]
-        if model.named:
-            t = model.tris("frame", [f"lensRing.{k}"])
-            if len(t):
-                b = boundary_points(outer(silhouette(t)))
-                cx, cy, r = circle_fit(b)
-                row(f"{zh}鏡頭中心", (cx, cy), ref, "Apple p.2 DETAIL D", "point")
-                row(f"{zh}鏡環外徑", 2 * r, rear["lensRingDiameter"]["value"], "Apple p.2 DETAIL D")
-        else:
-            lf = legacy_feats["lenses"][k]
-            row(f"{zh}鏡頭中心", lf["c"], ref, "Apple p.2 DETAIL D", "point")
-            row(f"{zh}鏡環外徑", lf["d"], rear["lensRingDiameter"]["value"], "Apple p.2 DETAIL D")
+        t = model.tris("frame", [f"lensRing.{k}"])
+        if len(t):
+            b = boundary_points(outer(silhouette(t)))
+            cx, cy, r = circle_fit(b)
+            row(f"{zh}鏡頭中心", (cx, cy), ref, "Apple p.2 DETAIL D", "point")
+            row(f"{zh}鏡環外徑", 2 * r, rear["lensRingDiameter"]["value"], "Apple p.2 DETAIL D")
     for key, obj, zh in (("flash", "flashLens", "閃光燈"), ("rearSensor", "sensorWindow", "LiDAR 視窗"), ("rearMic", "rearMic", "後置麥克風")):
         ref = rear[key]["value"]
-        if model.named:
-            t = model.tris("frame", [obj])
-            if len(t):
-                cx, cy, r = circle_fit(boundary_points(outer(silhouette(t))))
-                row(f"{zh}中心", (cx, cy), ref["centre"], "Apple p.2 DETAIL D", "point")
-                row(f"{zh}直徑", 2 * r, ref["diameter"], "Apple p.2 DETAIL D")
-        else:
-            lf = legacy_feats[key]
-            row(f"{zh}中心", lf["c"], ref["centre"], "Apple p.2 DETAIL D", "point")
-            row(f"{zh}直徑", lf["d"], ref["diameter"], "Apple p.2 DETAIL D")
+        t = model.tris("frame", [obj])
+        if len(t):
+            cx, cy, r = circle_fit(boundary_points(outer(silhouette(t))))
+            row(f"{zh}中心", (cx, cy), ref["centre"], "Apple p.2 DETAIL D", "point")
+            row(f"{zh}直徑", 2 * r, ref["diameter"], "Apple p.2 DETAIL D")
     # plateau: height, island outline; lens glass height
     zb = -T / 2
-    if model.named:
-        pl = model.tris("frame", ["plateau"])
-        if len(pl):
-            ztop = pl.reshape(-1, 3)[:, 2].min()
-            row("鏡頭凸台高度", zb - ztop, rear["plateauHeight"]["value"], "Apple p.2 右視圖")
-            top = pl[np.all(np.abs(pl[:, :, 2] - ztop) < 1e-3, axis=1)]
-            cm = contour_metrics(outer(silhouette(top)), Polygon(rear["outlines"]["cameraIsland"]["polygon"]))
-            rows.append({"feature": "鏡頭島輪廓", "model": cm["model_size"], "reference": cm["ref_size"], "error": cm["contour_p95"], "hausdorff": cm["hausdorff"], "source": "Apple p.2 線稿 (B)"})
-        lc = model.tris("frame", ["lensCover.*"])
-        if len(lc):
-            row("鏡頭玻璃高出凸台", (zb - rear["plateauHeight"]["value"]) - lc.reshape(-1, 3)[:, 2].min(), rear["lensGlassAbovePlateau"]["value"], "Apple p.2 右視圖")
-    else:
-        row("鏡頭凸台高度", legacy_feats["plateauHeight"], rear["plateauHeight"]["value"], "Apple p.2 右視圖")
-        isl = legacy_feats["island"]
-        cm = contour_metrics(Polygon([(isl[0], isl[1]), (isl[2], isl[1]), (isl[2], isl[3]), (isl[0], isl[3])]), Polygon(rear["outlines"]["cameraIsland"]["polygon"]))
+    pl = model.tris("frame", ["plateau"])
+    if len(pl):
+        ztop = pl.reshape(-1, 3)[:, 2].min()
+        row("鏡頭凸台高度", zb - ztop, rear["plateauHeight"]["value"], "Apple p.2 右視圖")
+        top = pl[np.all(np.abs(pl[:, :, 2] - ztop) < 1e-3, axis=1)]
+        cm = contour_metrics(outer(silhouette(top)), Polygon(rear["outlines"]["cameraIsland"]["polygon"]))
         rows.append({"feature": "鏡頭島輪廓", "model": cm["model_size"], "reference": cm["ref_size"], "error": cm["contour_p95"], "hausdorff": cm["hausdorff"], "source": "Apple p.2 線稿 (B)"})
-        row("鏡頭玻璃高出凸台", legacy_feats["lensAbovePlateau"], rear["lensGlassAbovePlateau"]["value"], "Apple p.2 右視圖")
+    lc = model.tris("frame", ["lensCover.*"])
+    if len(lc):
+        row("鏡頭玻璃高出凸台", (zb - rear["plateauHeight"]["value"]) - lc.reshape(-1, 3)[:, 2].min(), rear["lensGlassAbovePlateau"]["value"], "Apple p.2 右視圖")
     # back glass, cover glass, active area
     bg = model.tris("backGlass", cfg["parts"]["backGlass"]["body"])
     if len(bg):
-        g = main_body(silhouette(bg), 0.3) if not model.named else silhouette(bg)
-        cm = contour_metrics(g, Polygon(rear["outlines"]["backGlass"]["polygon"]))
+        cm = contour_metrics(silhouette(bg), Polygon(rear["outlines"]["backGlass"]["polygon"]))
         rows.append({"feature": "背蓋玻璃輪廓", "model": cm["model_size"], "reference": cm["ref_size"], "error": cm["contour_p95"], "hausdorff": cm["hausdorff"], "source": "Apple p.2 線稿 (B)"})
     dg = model.tris("display", cfg["display"]["glass"])
     if len(dg):
-        g = silhouette(dg) if model.named else main_body(silhouette(model.tris("display")), 0.2)
-        cm = contour_metrics(g, Polygon(D["glassOutline"]))
+        cm = contour_metrics(silhouette(dg), Polygon(D["glassOutline"]))
         rows.append({"feature": "螢幕玻璃輪廓", "model": cm["model_size"], "reference": [69.45, 147.61], "error": cm["contour_p95"], "hausdorff": cm["hausdorff"], "source": "Apple p.2"})
-    if model.named:
-        sc = model.tris("display", ["screen"])
-        if len(sc):
-            lo, hi = sc.reshape(-1, 3).min(0), sc.reshape(-1, 3).max(0)
-            aw, ah = m["front"]["activeArea"]["value"]["size"]
-            row("顯示區寬", hi[0] - lo[0], aw, A1)
-            row("顯示區高", hi[1] - lo[1], ah, A1)
-    else:
+    sc = model.tris("display", ["screen"])
+    if len(sc):
+        lo, hi = sc.reshape(-1, 3).min(0), sc.reshape(-1, 3).max(0)
         aw, ah = m["front"]["activeArea"]["value"]["size"]
-        row("顯示區寬", legacy_feats["active"][0], aw, A1)
-        row("顯示區高", legacy_feats["active"][1], ah, A1)
+        row("顯示區寬", hi[0] - lo[0], aw, A1)
+        row("顯示區高", hi[1] - lo[1], ah, A1)
     # buttons + SIM tray
     zh_btn = {"actionButton": "操作按鈕", "volumeUp": "音量＋", "volumeDown": "音量－", "sideButton": "側邊按鈕", "cameraControl": "相機控制"}
     for side in ("left", "right"):
         for k, v in sides[side].items():
             v = v["value"]
             if k == "simTray":
-                t = model.tris("simTray", ["cap"]) if model.named else None
-                lf = None if model.named else legacy_feats["buttons"]["simTray"]
+                t = model.tris("simTray", ["cap"])
             else:
-                t = model.tris("frame", [k]) if model.named else None
-                lf = None if model.named else legacy_feats["buttons"][k]
-            if t is not None and len(t):
-                p = t.reshape(-1, 3)
-                yc, ln, wd = (p[:, 1].max() + p[:, 1].min()) / 2, p[:, 1].max() - p[:, 1].min(), p[:, 2].max() - p[:, 2].min()
-                proud = (p[:, 0].max() - W / 2) if side == "right" else (-W / 2 - p[:, 0].min())
-            elif lf:
-                yc, ln, wd, proud = lf["y"], lf["len"], lf["width"], lf["proud"]
-            else:
+                t = model.tris("frame", [k])
+            if not len(t):
                 continue
+            p = t.reshape(-1, 3)
+            yc, ln, wd = (p[:, 1].max() + p[:, 1].min()) / 2, p[:, 1].max() - p[:, 1].min(), p[:, 2].max() - p[:, 2].min()
+            proud = (p[:, 0].max() - W / 2) if side == "right" else (-W / 2 - p[:, 0].min())
             zh = zh_btn.get(k, "SIM 卡托")
             row(f"{zh}：中心 y", yc, v["y"], A1)
             row(f"{zh}：長度", ln, v["len"], A1)
@@ -343,7 +300,7 @@ def exterior(model: Model, m: dict, cfg: dict, legacy_feats: dict | None):
             row(f"{zh}：凸出量", max(proud, 0) if abs(proud) > 0.04 else 0.0, v["proud"], A1)
     # bottom edge: USB-C opening and ports from the section of the shell just inside the bottom face
     bot = sides["bottom"]
-    if model.named and len(shell):
+    if len(shell):
         mesh = trimesh.Trimesh(shell.reshape(-1, 3), np.arange(len(shell) * 3).reshape(-1, 3), process=False)
         mesh.merge_vertices()
         sec = mesh.section(plane_origin=[0, -H / 2 + 0.45, 0], plane_normal=[0, 1, 0])
@@ -373,15 +330,6 @@ def exterior(model: Model, m: dict, cfg: dict, legacy_feats: dict | None):
             xs = sorted(float((s["tris"][:, :, 0].max() + s["tris"][:, :, 0].min()) / 2) for s in sc)
             errs = [abs(a - b) for a, b in zip(xs, sorted(bot["screws"]["value"]["x"]))]
             rows.append({"feature": "底部螺絲位置（最大偏差）", "model": [round(x, 3) for x in xs], "reference": bot["screws"]["value"]["x"], "error": round(max(errs), 3), "source": A1})
-    elif not model.named:
-        lf = legacy_feats["bottom"]
-        row("USB-C 開口寬", lf["usbWidth"], bot["usbC"]["value"]["width"], "Apple p.2 DETAIL C")
-        row("USB-C 開口高", lf["usbHeight"], bot["usbC"]["value"]["height"], "Apple p.2 DETAIL C")
-        ref_x = sorted(bot["portsLeft"]["value"]["x"] + bot["portsRight"]["value"]["x"])
-        errs = [min(abs(x - r) for x in lf["ports"]) for r in ref_x]
-        rows.append({"feature": "底部 10 孔位置（最大偏差）", "model": f"{len(lf['ports'])} 孔", "reference": "10 孔", "error": round(max(errs), 3), "source": A1})
-        errs = [abs(a - b) for a, b in zip(sorted(lf["screws"]), sorted(bot["screws"]["value"]["x"]))]
-        rows.append({"feature": "底部螺絲位置（最大偏差）", "model": lf["screws"], "reference": bot["screws"]["value"]["x"], "error": round(max(errs), 3), "source": A1})
     return rows
 
 
@@ -403,7 +351,7 @@ def main():
     rdir = Path(a.rectified_dir)
     orthos = {n: Ortho(rdir, n) for n in cfg["orthos"] if (rdir / f"{n}.rectify.json").exists()}
 
-    ext = exterior(model, m, cfg, cfg.get("legacy_features"))
+    ext = exterior(model, m, cfg)
 
     internal = []
     sil_cache = {}
@@ -413,8 +361,6 @@ def main():
             internal.append({"part": pid, "status": "no geometry"})
             continue
         geom = silhouette(tris)
-        if not model.named:
-            geom = main_body(geom)
         sil_cache[pid] = geom
         refs = [m["internal"][r] for r in pc.get("refs", []) if r in m.get("internal", {})]
         official = pc.get("official")
@@ -458,7 +404,7 @@ def main():
             draw_geom(lines, o, sil_cache[pid], col, fill=False)
         if n in cfg.get("exterior_on", []):
             for k, pat in cfg["exterior_draw"].items():
-                t = model.tris("frame", pat) if model.named else np.zeros((0, 3, 3))
+                t = model.tris("frame", pat)
                 if len(t):
                     draw_geom(lines, o, silhouette(t), (0, 255, 255), fill=False)
         refl = np.zeros_like(o.img)

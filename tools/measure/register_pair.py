@@ -26,16 +26,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from rectify import apply
+
 
 def circles(gray, rlo, rhi):
     g = cv2.GaussianBlur(gray, (0, 0), 1.2)
     cs = cv2.HoughCircles(g, cv2.HOUGH_GRADIENT_ALT, 1.0, rlo * 1.5, param1=140, param2=0.82, minRadius=rlo, maxRadius=rhi)
     return np.zeros((0, 3)) if cs is None else cs[0].astype(np.float64)
-
-
-def apply(H, pts):
-    p = np.c_[np.asarray(pts, np.float64), np.ones(len(pts))] @ H.T
-    return p[:, :2] / p[:, 2:]
 
 
 def main():
