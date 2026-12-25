@@ -105,20 +105,6 @@ export function chipLabel(lines: string[], bg = '#141416', fg = 'rgba(200,200,20
   return tex(c);
 }
 
-/** Bright brushed metal lid (SoC heat spreader / shields). */
-export function brushed(base = '#bfc2c6'): Texture {
-  const [c, g] = canvas(256, 256);
-  g.fillStyle = base;
-  g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 900; i++) {
-    g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${Math.random() * 0.06})`;
-    g.fillRect(Math.random() * 256, 0, 1, 256);
-  }
-  const t = tex(c);
-  t.wrapS = t.wrapT = RepeatWrapping;
-  return t;
-}
-
 /** PCB solder mask with traces and via dots. */
 export function pcb(): Texture {
   const [c, g] = canvas(512, 512);
@@ -140,18 +126,6 @@ export function pcb(): Texture {
   }
   g.fillStyle = 'rgba(200,170,90,0.6)';
   for (let i = 0; i < 400; i++) g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
-  const t = tex(c);
-  t.wrapS = t.wrapT = RepeatWrapping;
-  return t;
-}
-
-/** Copper coil striations for the wireless charging coil (applied radially via UV). */
-export function coil(): Texture {
-  const [c, g] = canvas(64, 512);
-  for (let y = 0; y < 512; y += 4) {
-    g.fillStyle = y % 8 ? '#a8622c' : '#d08a4a';
-    g.fillRect(0, y, 64, 4);
-  }
   const t = tex(c);
   t.wrapS = t.wrapT = RepeatWrapping;
   return t;
@@ -187,22 +161,6 @@ export function shadowBlob(): Texture {
   g.fillStyle = r;
   g.fillRect(0, 0, 256, 256);
   return tex(c);
-}
-
-/** Speaker/mesh grille dots. */
-export function grille(): Texture {
-  const [c, g] = canvas(128, 128);
-  g.fillStyle = '#222326';
-  g.fillRect(0, 0, 128, 128);
-  g.fillStyle = '#0a0a0b';
-  for (let y = 4; y < 128; y += 8) for (let x = 4 + ((y / 8) % 2) * 4; x < 128; x += 8) {
-    g.beginPath();
-    g.arc(x, y, 2.4, 0, Math.PI * 2);
-    g.fill();
-  }
-  const t = tex(c);
-  t.wrapS = t.wrapT = RepeatWrapping;
-  return t;
 }
 
 /** Concentric copper windings for the wireless-charging coil (planar UV over the coil's bounding square). */
