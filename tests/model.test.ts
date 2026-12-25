@@ -65,7 +65,6 @@ describe('iphone-18-pro.glb', () => {
   });
 
   it('only uses material keys the web side knows', async () => {
-    (globalThis as Record<string, unknown>).document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }), style: {} }) };
     const { MATERIAL_KEYS } = await import('../src/data/phones/iphone-18-pro/model');
     for (const m of gltf.materials) expect(MATERIAL_KEYS, m.name).toContain(m.name);
   });
