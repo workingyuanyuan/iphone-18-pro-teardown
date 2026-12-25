@@ -283,28 +283,18 @@ class Builder:
         """A pill-shaped button on the left (-1) or right (+1) edge, extruded along x."""
         prof = stadium(0, 0, length, width, seg)  # (u along phone y, v along z) -> stadium is vertical in (v,u)
         # stadium() returns points with the long axis on its y; map: u = y_long -> phone y, x_short -> phone z
-        a, b = sorted((x_in, x_out))
-        verts, faces = [], []
-        n = len(prof)
-        for xx in (a, b):
-            verts.extend([(xx, y + q[1], z + q[0]) for q in prof])
-        for i in range(n):
-            j = (i + 1) % n
-            faces.append((i, j, n + j, n + i))
-        faces.append(tuple(range(n - 1, -1, -1)))
-        faces.append(tuple(range(n, 2 * n)))
-        ob = self.mesh(name, verts, faces, key, **kw)
-        self.fix_normals(ob)
-        return ob
+        return self._pill(name, prof, (x_in, x_out), lambda xx, q: (xx, y + q[1], z + q[0]), key, **kw)
 
     def end_pill(self, name, x, z, width, height, y_in, y_out, key, seg=8, **kw):
         """A pill-shaped feature on the bottom/top edge (long axis along x), extruded along y."""
         prof = stadium(0, 0, width, height, seg, vertical=False)
-        a, b = sorted((y_in, y_out))
+        return self._pill(name, prof, (y_in, y_out), lambda yy, q: (x + q[0], yy, z + q[1]), key, **kw)
+
+    def _pill(self, name, prof, ends, place, key, **kw):
         verts, faces = [], []
         n = len(prof)
-        for yy in (a, b):
-            verts.extend([(x + q[0], yy, z + q[1]) for q in prof])
+        for e in sorted(ends):
+            verts.extend([place(e, q) for q in prof])
         for i in range(n):
             j = (i + 1) % n
             faces.append((i, j, n + j, n + i))
