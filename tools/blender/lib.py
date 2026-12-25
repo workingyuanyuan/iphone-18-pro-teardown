@@ -385,13 +385,6 @@ class Builder:
                 data[poly.loop_start : poly.loop_start + poly.loop_total] = rgb + [1.0]
         col.data.foreach_set("color", data.ravel())
 
-    def tag(self, ob, extra=None, overlay=False):
-        if extra:
-            ob["extra"] = extra
-        if overlay:
-            ob["overlay"] = True
-        return ob
-
     # export ----------------------------------------------------
     def stats(self):
         out = {}
