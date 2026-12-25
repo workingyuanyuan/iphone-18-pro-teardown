@@ -206,9 +206,6 @@ def exterior(model: Model, m: dict, cfg: dict, legacy_feats: dict | None):
     rows = []
 
     def row(name, model_v, ref_v, src, kind="value"):
-        if model_v is None:
-            rows.append({"feature": name, "model": None, "reference": ref_v, "error": None, "source": src})
-            return
         if kind == "point":
             err = float(np.hypot(model_v[0] - ref_v[0], model_v[1] - ref_v[1]))
             model_v = [round(float(v), 3) for v in model_v]
@@ -225,7 +222,6 @@ def exterior(model: Model, m: dict, cfg: dict, legacy_feats: dict | None):
         lo, hi = shell.reshape(-1, 3).min(0), shell.reshape(-1, 3).max(0)
         row("機身寬", hi[0] - lo[0], W, A1)
         row("機身高", hi[1] - lo[1], H, A1)
-        zs = shell.reshape(-1, 3)
         if model.named:
             glass_top = model.tris("display", cfg["display"]["glass"]).reshape(-1, 3)[:, 2].max()
             back = shell.reshape(-1, 3)[:, 2]
