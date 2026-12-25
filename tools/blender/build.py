@@ -46,7 +46,6 @@ def main():
         "meshes": sum(s["objects"] for s in merged.values()),
         "parts": {k: {"triangles": stats[k]["triangles"], "meshes": merged[k]["objects"]} for k in stats},
     }
-    (out / f"{mod.MODEL_ID}.stats.json").write_text(json.dumps(report, indent=1))
     print("BUILD_REPORT", json.dumps(report))
 
 
