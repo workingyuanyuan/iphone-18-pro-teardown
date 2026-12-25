@@ -6,14 +6,12 @@ export type Confidence = 'observed' | 'inferred' | 'approximate';
 export interface SourceRef {
   /** Video timestamp, e.g. "08:56". */
   t: string;
-  note?: string;
 }
 
 export interface Spec {
   label: string;
   value: string;
   source?: SourceRef;
-  confidence?: Confidence;
 }
 
 export type Category =
