@@ -34,24 +34,19 @@ function showError(title: string, body: string, retry?: () => void): void {
   if (retry) host.querySelector<HTMLButtonElement>('.boot-retry')!.addEventListener('click', retry);
 }
 
-let attempt = 0;
-
 /** Load the model, then start the app. Controls only exist once the geometry is in place. */
 async function boot(): Promise<void> {
   const phone = iphone18Pro;
-  const mine = ++attempt; // a retry supersedes any load still in flight
   const progress = showLoading(phone.name);
   let objs;
   try {
     objs = await phone.load({ onProgress: progress, before: fontsReady() });
   } catch (err) {
-    if (mine !== attempt) return;
     console.error(err);
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
     showError('3D 模型載入失敗', offline ? '目前似乎沒有網路連線。連上網路後再試一次。' : '模型檔下載或解析時出了問題。請再試一次；如果一直失敗，重新整理頁面。', () => void boot());
     return;
   }
-  if (mine !== attempt) return;
   host.innerHTML = '';
   try {
     const app = new App(host, phone, objs);
