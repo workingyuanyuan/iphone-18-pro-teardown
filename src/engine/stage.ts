@@ -108,7 +108,6 @@ export class Stage {
       h = Math.max(1, this.host.clientHeight);
     this.size = { w, h };
     this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
     this.applyViewOffset();
   }
 
