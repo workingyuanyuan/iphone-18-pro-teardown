@@ -321,7 +321,6 @@ export class App {
   private renderInfo(): void {
     const id = this.selected;
     const panel = this.el.info;
-    panel.classList.toggle('open', !!id);
     const changed = this.infoShown !== id;
     this.infoShown = id;
     if (!id) {
