@@ -39,7 +39,6 @@ export class App {
   private busy = 0;
   private guiding = false;
   private history: Step[][] = [];
-  private removalOrder: string[] = [];
   private selected: string | null = null;
   /** What the info panel last showed, so it scrolls back to the top only when the subject changes. */
   private infoShown: string | null | undefined;
@@ -280,7 +279,7 @@ export class App {
       b.addEventListener('click', () => this.select(b.dataset.id!, { fromList: true })),
     );
     const total = this.model.guideOrder.length;
-    const off = this.removalOrder.length;
+    const off = this.assembly.removedIds().length;
     this.el.progress.innerHTML = `已拆 <b>${off}</b> / ${total}`;
     this.el.root.querySelector('.mat-count')!.textContent = off ? String(off) : '';
   }
@@ -379,7 +378,7 @@ export class App {
 
   private renderToolbar(): void {
     this.el.undo.disabled = this.history.length === 0;
-    this.el.reset.disabled = this.removalOrder.length === 0;
+    this.el.reset.disabled = this.assembly.removedIds().length === 0;
     const done = !this.model.guideOrder.some((id) => this.assembly.isInstalled(id));
     this.el.next.querySelector('span')!.textContent = done ? '全部組回，重新開始' : '下一步';
     this.el.caption.innerHTML = this.guideCaption;
@@ -529,12 +528,10 @@ export class App {
         }
         done.push(step);
         if (step.op === 'remove') {
-          this.removalOrder.push(step.id);
           if (this.viewer.inspect === step.id) this.viewer.inspect = null;
           const f = this.viewer.focus;
           if (f && (f === step.id || this.def(f).parent === step.id)) this.exitFocus(true);
         } else {
-          this.removalOrder = this.removalOrder.filter((x) => x !== step.id);
           if (this.viewer.inspect === step.id) this.exitFocus(false);
         }
         this.renderAll();
@@ -544,8 +541,6 @@ export class App {
         await this.stage.tweens.run(dur, (k) => this.viewer.setOut(step.id, from + (to - from) * k), { key: `part:${step.id}` });
       }
       if (record && done.length) this.history.push(done);
-      const removed = new Set(this.assembly.removedIds());
-      this.removalOrder = [...this.removalOrder.filter((x) => removed.has(x)), ...[...removed].filter((x) => !this.removalOrder.includes(x))];
       this.busy--;
       if (!this.busy) this.el.root.classList.remove('busy');
       this.renderAll();
